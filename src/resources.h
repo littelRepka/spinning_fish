@@ -7,6 +7,21 @@
 #define FISH_FRAME_3     104
 #define FISH_FRAME_4     105
 #define FISH_FRAME_5     106
+
+#define IDR_FRAME_2_FIRST 201
+#define FISH_2_FRAME_0     201
+#define FISH_2_FRAME_1     202
+#define FISH_2_FRAME_2     203
+#define FISH_2_FRAME_3     204
+#define FISH_2_FRAME_4     999
+#define FISH_2_FRAME_5     205
+#define FISH_2_FRAME_6     206
+#define FISH_2_FRAME_7     207
+#define FISH_2_FRAME_8     208
+#define FISH_2_FRAME_9     209
+#define FISH_2_FRAME_10     210
+#define FISH_2_FRAME_11     999
 #define IDR_FRAME_COUNT 6
+#define IDR_FRAME_2_COUNT 10
 #define TRAY_ICON 501
 #define CONFIG 601

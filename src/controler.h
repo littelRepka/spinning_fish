@@ -54,6 +54,7 @@ private:
     static LRESULT CALLBACK WindowProc(HWND, UINT, WPARAM, LPARAM);
 
     std::vector<Fish*> fisch_;
+    std::vector<Fish*> fisch_v2;
 
     bool timer_inactive_ = false;
     bool end_move = false;

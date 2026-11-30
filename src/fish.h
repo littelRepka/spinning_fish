@@ -4,7 +4,7 @@
 #include "frame.h"
 
 // ── Размер спрайта ────────────────────────────────────────────
-static constexpr int SPRITE_W = 150;
+static constexpr int SPRITE_W = 75;
 static constexpr int SPRITE_H = 150;
 
 // ── Colorkey ─────────────────────────────────────────────────
@@ -43,21 +43,27 @@ public:
     bool send_base_mode_     = false;
     bool isWalking_          = true;
     int  curFrame_           = 0;
+    int  reversed_on = true;
+
+    float speed_mod= 0;
 
     float posX_       = 200.0f;
     float posY_       = 200.0f;
     
     bool *end_move  ;
+    
+    float velX_       = RAT_SPEED;
+    float velY_       = RAT_SPEED;
 
 private:
    
 
     const std::vector<Frame>* walkFrames_ = nullptr;
 
+
     // Летание
 
-    float velX_       = RAT_SPEED;
-    float velY_       = RAT_SPEED;
+    
     bool  facingLeft_ = false;
     RECT  fish_win_{};
 

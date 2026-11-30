@@ -60,21 +60,26 @@ const std::vector<Frame>* Fish::CurrentAnim() const {
 void Fish::AdvanceFrame() {
     auto* anim = CurrentAnim();
     if (!anim || anim->empty()) return;
+    if (reversed_on){
+        if (reverse) {
+            curFrame_--;
+        } else {
+            curFrame_++;
+        }
 
-    if (reverse) {
-        curFrame_--;
-    } else {
-        curFrame_++;
+        if (curFrame_ <= 0 || curFrame_ >= static_cast<int>(anim->size()) - 1) {
+            reverse = !reverse;
+            reves_count_++;
+        
+        }
+        if (reves_count_ == 4) {
+            facingLeft_ = !facingLeft_;
+            reves_count_ = 0;
+        }
+    }else{
+        curFrame_ = (curFrame_+1) % static_cast<int>(anim->size());
     }
 
-    if (curFrame_ <= 0 || curFrame_ >= static_cast<int>(anim->size()) - 1) {
-        reverse = !reverse;
-        reves_count_++;
-    }
-    if (reves_count_ == 3) {
-        facingLeft_ = !facingLeft_;
-        reves_count_ = 0;
-    }
 }
 
 void Fish::NextFrame() {

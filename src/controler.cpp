@@ -111,6 +111,16 @@ bool controler::LoadSprites(const std::string& /*dir*/) {
         LoadFrame(ptr, size, f);
         walkFrames.push_back(f);
     }
+    for (int i = 0; i < IDR_FRAME_2_COUNT; i++) {
+        HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(IDR_FRAME_2_FIRST + i), RT_RCDATA);
+        HGLOBAL data = LoadResource(nullptr, res);
+        const void* ptr = LockResource(data);
+        int size = SizeofResource(nullptr, res);
+
+        Frame f;
+        LoadFrame(ptr, size, f);
+        idleFrames.push_back(f);
+    }
     return true;
 }
 
@@ -203,23 +213,39 @@ void controler::ShowTrayMenu() {
     DestroyMenu(hMenu);
 }
 void controler::NewFisch(){
+
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<int> dist_x(200, 1400);
+    std::uniform_int_distribution<int> dist_y(200, 720);
+    std::uniform_int_distribution<int> type(0, 1);
+    std::uniform_real_distribution<float> speed_mode(-1.5 , 1.5);
+
     Fish* f = new Fish;
-    if (!f->Create(hInst_, &walkFrames)) {
-        delete f;
-        return;
+    
+    if(type(gen) == 0){
+        if (!f->Create(hInst_, &walkFrames)) {
+            delete f;
+            return;
+        }
+        f->reversed_on =true;
+    }else{
+        if (!f->Create(hInst_, &idleFrames)) {
+            delete f;
+            return;
+        }
+        f->reversed_on = false;
     }
 
     f->paused_anim_ = paused_anim_;
     f->paused_move_hard_ = paused_move_hard_;
     f->is_hidden_   = is_hidden_;
 
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_int_distribution<int> dist_x(200, 1400);
-    std::uniform_int_distribution<int> dist_y(200, 720);
-
     f->BASE_X = dist_x(gen);
     f->BASE_Y = dist_y(gen);
+    f->velX_ += speed_mode(gen);
+    f->velY_ += speed_mode(gen);
+
 
     if (is_hidden_) {
         ShowWindow(f->GetHwnd(), SW_HIDE);
