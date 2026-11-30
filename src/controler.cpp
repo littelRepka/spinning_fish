@@ -19,31 +19,32 @@ bool controler::Create(HINSTANCE hInstance) {
     if (!RegisterClassEx(&wc)) return false;
 
     if (!LoadSprites("resources/sprites")) {
-        MessageBoxA(nullptr, " NOT LOADED exe.", "Desktop Rat", MB_ICONERROR);
+        MessageBoxW(nullptr, L" NOT LOADED exe.", L"Desktop Rat", MB_ICONERROR);
         return false;
     }
 
     // Невидимое окно-хост контроллера
-    hwnd_ = CreateWindowEx(
-        WS_EX_TOOLWINDOW,
+    hwnd_ = CreateWindowExW(
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         L"DesktopRatHost",
         L"",
         WS_POPUP,
         0, 0, 0, 0,
-        nullptr, nullptr, hInstance, this
+        HWND_MESSAGE, nullptr, hInstance, this
     );
     if (!hwnd_) return false;
 
     SetTimer(hwnd_, TIMER_ANIM_ID, TIMER_ANIM_MS, nullptr);
     SetTimer(hwnd_, TIMER_MOVE_ID, TIMER_MOVE_MS, nullptr);
     SetTimer(hwnd_, TIMER_LONG_ID, TIMER_LONG_MS, nullptr);
+    SetTimer(hwnd_, follow_timer_id_, follow_timer_ms_, nullptr);
 
     AddTrayIcon();
 
     Fish* f =new Fish;
 
     if(!f->Create(hInst_ , &walkFrames)){
-        MessageBox(nullptr, L"Не удалось создать селедку", L"Ошибка", MB_ICONERROR);
+        MessageBoxW(nullptr, L"Не удалось создать селедку", L"Ошибка", MB_ICONERROR);
     }
     fisch_.push_back(f);
 
@@ -165,32 +166,33 @@ void controler::ShowTrayMenu() {
     HMENU hMenu = CreatePopupMenu();
     if (!hMenu) return;
     if(paused_anim_){
-        AppendMenu(hMenu, MF_STRING, IDM_PAUSE, L" Танцуем");
+        AppendMenuW(hMenu, MF_STRING, IDM_PAUSE, L" Танцуем");
     }else{
-        AppendMenu(hMenu, MF_STRING, IDM_PAUSE, L" Пауза");
+        AppendMenuW(hMenu, MF_STRING, IDM_PAUSE, L" Пауза");
     }
     
-    AppendMenu(hMenu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
 
     if(paused_move_hard_){
-        AppendMenu(hMenu, MF_STRING, IDM_POSIH, L"Летать");
+        AppendMenuW(hMenu, MF_STRING, IDM_POSIH, L"Летать");
     }else{
-        AppendMenu(hMenu, MF_STRING, IDM_POSIH, L"В угол");
+        AppendMenuW(hMenu, MF_STRING, IDM_POSIH, L"В угол");
     }
 
-    AppendMenu(hMenu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
     if(is_hidden_){
-        AppendMenu(hMenu, MF_STRING, IDM_SHOW, L" Показать");
+        AppendMenuW(hMenu, MF_STRING, IDM_SHOW, L" Показать");
     }else{
-        AppendMenu(hMenu, MF_STRING, IDM_HIDE, L" Скрыть");
+        AppendMenuW(hMenu, MF_STRING, IDM_HIDE, L" Скрыть");
     }
     
-    AppendMenu(hMenu, MF_SEPARATOR, 0, nullptr);
-    AppendMenu(hMenu, MF_STRING, IDM_BASE, L"Место");
-    AppendMenu(hMenu, MF_SEPARATOR, 0, nullptr);
-    AppendMenu(hMenu, MF_STRING, IDM_NEW, L"ДОБАВИТЬ СЕЛЁДКУ");
-    AppendMenu(hMenu, MF_SEPARATOR, 0, nullptr);
-    AppendMenu(hMenu, MF_STRING, IDM_EXIT, L"Выход");
+    AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(hMenu, MF_STRING, IDM_BASE, L"Место");
+    AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(hMenu, MF_STRING, IDM_NEW, L"ДОБАВИТЬ СЕЛЁДКУ");
+    AppendMenuW(hMenu, MF_STRING, IDM_DELETE, L"УДАЛИТЬ СЕЛЁДОК");
+    AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(hMenu, MF_STRING, IDM_EXIT, L"Выход");
 
     SetForegroundWindow(hwnd_);
 
@@ -202,6 +204,7 @@ void controler::ShowTrayMenu() {
     PostMessage(hwnd_, WM_NULL, 0, 0);
     DestroyMenu(hMenu);
 }
+
 void controler::NewFisch(){
     Fish* f = new Fish;
     if (!f->Create(hInst_, &walkFrames)) {
@@ -252,6 +255,47 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
 
             for(auto &i : self->fisch_) i->UpdatePhysics();
             break;
+
+        case 4: { // follow_timer_id_
+            if (!self->follow_cursor_ || !self->follow_target_) break;
+
+            POINT pt;
+            GetCursorPos(&pt);
+            self->last_cursor_ = pt;
+
+            RECT rc;
+            GetWindowRect(self->follow_target_->GetHwnd(), &rc);
+            float fx = static_cast<float>(rc.left + (rc.right - rc.left)/2);
+            float fy = static_cast<float>(rc.top  + (rc.bottom - rc.top)/2);
+
+            float dx = static_cast<float>(pt.x) - fx;
+            float dy = static_cast<float>(pt.y) - fy;
+            float dist = sqrtf(dx*dx + dy*dy);
+
+            const float R = self->follow_radius_;
+            const float RET = self->follow_return_dist_;
+
+            if (dist > R) {
+                // Вылет из круга и следование
+                float step = self->follow_speed_;
+                if (dist - R < step) step = dist - R;
+                float nx = dx / (dist > 0 ? dist : 1.0f);
+                float ny = dy / (dist > 0 ? dist : 1.0f);
+                self->follow_target_->posX_ += nx * step;
+                self->follow_target_->posY_ += ny * step;
+                self->follow_target_->SetDancing(false);
+            } else if (dist > RET) {
+                // Возврат в круг
+                float step = self->follow_speed_;
+                if (dist - R < step) step = dist - R;
+                float nx = -dx / (dist > 0 ? dist : 1.0f);
+                float ny = -dy / (dist > 0 ? dist : 1.0f);
+                self->follow_target_->posX_ += nx * step;
+                self->follow_target_->posY_ += ny * step;
+                self->follow_target_->SetDancing(true);
+            }
+            break;
+        }
 
         case TIMER_LONG_ID:
 
@@ -325,12 +369,20 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             break;
 
         case IDM_POSIH:
-            for (auto &i : self->fisch_){ 
-                i->paused_move_hard_ = !i->paused_move_hard_;
-                i->posX_  = i->BASE_X;
-                i->posY_ = i->BASE_Y;
-            }
             self->paused_move_hard_ = !self->paused_move_hard_;
+            for (auto &i : self->fisch_) {
+                i->paused_move_hard_ = self->paused_move_hard_;
+                if (self->paused_move_hard_) {
+                    i->posX_ = i->BASE_X;
+                    i->posY_ = i->BASE_Y;
+                    i->SetDancing(false);
+                } else {
+                    i->SetDancing(true);
+                }
+            }
+            // Включаем следование ближайшей селёдки за курсором
+            self->follow_cursor_ = true;
+            self->follow_target_ = nullptr;
             break;
 
         case IDM_BASE:
@@ -341,8 +393,21 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             }
             break;
         case IDM_NEW:
-            
             self->NewFisch();
+            {
+                const size_t N = self->fisch_.size();
+                for (size_t k = 0; k < N; ++k) {
+                    self->fisch_[k]->SetDancePhaseOffset(static_cast<float>(k) * (2.0f * 3.14159265f / static_cast<float>(N)));
+                    self->fisch_[k]->SetDancing(true);
+                }
+            }
+            break;
+        case IDM_DELETE:
+            for (auto* f : self->fisch_) {
+                f->Destroy();
+                delete f;
+            }
+            self->fisch_.clear();
             break;
         case IDM_EXIT:
             DestroyWindow(hwnd);
@@ -356,6 +421,7 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             KillTimer(hwnd, TIMER_ANIM_ID);
             KillTimer(hwnd, TIMER_MOVE_ID);
             KillTimer(hwnd, TIMER_LONG_ID);
+            KillTimer(hwnd, self->follow_timer_id_);
             self->RemoveTrayIcon();
             self->FreeFrames();
         }
@@ -365,4 +431,4 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
     }
 
     return DefWindowProc(hwnd, msg, wParam, lParam);
-}
+};

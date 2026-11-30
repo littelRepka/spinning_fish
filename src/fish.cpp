@@ -110,6 +110,7 @@ void Fish::DrawCurrentFrame(HDC hdc) {
 
 // Летание
 void Fish::UpdatePhysics() {
+    if (is_destroyed_) return;
     if (send_base_mode_) return;
     if (paused_move_hard_ && paused_move) {
         SetWindowPos(hwnd_, HWND_TOPMOST,
@@ -128,10 +129,31 @@ void Fish::UpdatePhysics() {
     float minY = static_cast<float>(originY);
     float maxY = static_cast<float>(originY + screenH - SPRITE_H);
 
-    //if (GetWindowRect(hwnd_, &fish_win_)) {
-    posX_ = posX_ + velX_;
-    posY_ = posY_ + velY_;
-    //}
+    if (dancing_) {
+        int screenW = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+        int screenH = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+        int originX = GetSystemMetrics(SM_XVIRTUALSCREEN);
+        int originY = GetSystemMetrics(SM_YVIRTUALSCREEN);
+
+        float cx = static_cast<float>(originX + screenW / 2);
+        float cy = static_cast<float>(originY + screenH / 2);
+        constexpr float R = 220.0f;
+        constexpr float SPEED = 1.2f;
+
+        dance_phase_ += SPEED * 0.016f;
+        if (dance_phase_ > 2.0f * 3.14159265f) dance_phase_ -= 2.0f * 3.14159265f;
+
+        float r = (dance_phase_offset_ == 0.0f) ? 0.0f : R;
+        float myAngle = dance_phase_ + dance_phase_offset_;
+
+        posX_ = cx + r * cosf(myAngle);
+        posY_ = cy + r * sinf(myAngle);
+
+        SetWindowPos(hwnd_, HWND_TOPMOST,
+                     static_cast<int>(posX_), static_cast<int>(posY_),
+                     0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOREDRAW);
+        return;
+    }
 
     if (posX_ < minX) {
         posX_ = minX; velX_ = fabsf(velX_); facingLeft_ = false;
@@ -149,6 +171,7 @@ void Fish::UpdatePhysics() {
                  static_cast<int>(posX_), static_cast<int>(posY_),
                  0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOREDRAW);
 }
+
 void Fish::MoveBase(bool* end){
     end_move = end;
     send_base_mode_ = true;
@@ -160,19 +183,26 @@ void Fish::MoveBase(bool* end){
     SetWindowLongPtr(hwnd_, GWL_EXSTYLE , style);
     SetWindowPos(hwnd_ , nullptr , 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
+
+void Fish::Destroy(){
+    if(hwnd_){
+        DestroyWindow(hwnd_);
+        hwnd_ = nullptr;
+    }
+    is_destroyed_ = true;
+}
+
 void Fish::EndMoveBase(){
-        ReleaseCapture();
-        SendMessage(hwnd_, WM_NCLBUTTONDOWN, HTCAPTION, 0);
-        send_base_mode_ = false;
-        //paused_anim_    = false;
+    ReleaseCapture();
+    SendMessage(hwnd_, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+    send_base_mode_ = false;
+    //paused_anim_    = false;
 
-        DWORD Sstyle = GetWindowLongPtr(hwnd_, GWL_EXSTYLE);
-        Sstyle |= WS_EX_TRANSPARENT;
-        SetWindowLongPtr(hwnd_, GWL_EXSTYLE, Sstyle);
-        SetWindowPos(hwnd_, nullptr, 0, 0, 0, 0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-
-
+    DWORD Sstyle = GetWindowLongPtr(hwnd_, GWL_EXSTYLE);
+    Sstyle |= WS_EX_TRANSPARENT;
+    SetWindowLongPtr(hwnd_, GWL_EXSTYLE, Sstyle);
+    SetWindowPos(hwnd_, nullptr, 0, 0, 0, 0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
 
 LRESULT CALLBACK Fish::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {

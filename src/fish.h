@@ -48,6 +48,16 @@ public:
     float posY_       = 200.0f;
     
     bool *end_move  ;
+    bool is_destroyed_ = false;
+    bool dancing_ = false;
+    float dance_phase_ = 0.0f;
+    float dance_phase_offset_ = 0.0f;
+
+    void SetDancing(bool d) { dancing_ = d; }
+    void SetDancePhase(float p) { dance_phase_ = p; }
+    void SetDancePhaseOffset(float o) { dance_phase_offset_ = o; }
+
+    void Destroy();
 
 private:
    
@@ -56,10 +66,13 @@ private:
 
     // Летание
 
+public:
     float velX_       = RAT_SPEED;
     float velY_       = RAT_SPEED;
     bool  facingLeft_ = false;
     RECT  fish_win_{};
+
+private:
 
     // Анимация
     bool reverse      = false;

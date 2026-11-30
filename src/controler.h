@@ -28,6 +28,7 @@ static constexpr UINT IDM_EXIT  = 1004;
 static constexpr UINT IDM_POSIH = 1005;
 static constexpr UINT IDM_BASE  = 1006;
 static constexpr UINT IDM_NEW  = 1007;
+static constexpr UINT IDM_DELETE = 1008;
 
 class controler
 {
@@ -66,6 +67,16 @@ private:
     bool is_hidden_          = false;
     bool send_base_mode_     = false;
     bool isWalking_          = true;
+
+    // Следование ближайшей селёдки за курсором
+    bool   follow_cursor_      = false;
+    UINT   follow_timer_id_    = 4;
+    UINT   follow_timer_ms_    = 16;
+    float  follow_speed_       = 2.0f;   // пикселей за тик
+    float  follow_radius_      = 40.0f;  // радиус круга
+    float  follow_return_dist_ = 300.0f; // порог возврата в круг
+    POINT  last_cursor_{0,0};
+    Fish*  follow_target_      = nullptr;
 
 public:
     std::vector<Frame> walkFrames;
