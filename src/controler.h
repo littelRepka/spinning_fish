@@ -28,6 +28,7 @@ static constexpr UINT IDM_EXIT  = 1004;
 static constexpr UINT IDM_POSIH = 1005;
 static constexpr UINT IDM_BASE  = 1006;
 static constexpr UINT IDM_NEW  = 1007;
+static constexpr UINT IDM_DELETE = 1008;
 
 class controler
 {
@@ -54,6 +55,7 @@ private:
     static LRESULT CALLBACK WindowProc(HWND, UINT, WPARAM, LPARAM);
 
     std::vector<Fish*> fisch_;
+    int fisch_len_;
     std::vector<Fish*> fisch_v2;
 
     bool timer_inactive_ = false;
@@ -71,6 +73,7 @@ private:
 public:
     std::vector<Frame> walkFrames;
     std::vector<Frame> idleFrames;
+    std::vector<Frame> newYear;
 
     controler();
     ~controler();

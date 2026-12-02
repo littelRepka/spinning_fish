@@ -21,7 +21,17 @@
 #define FISH_2_FRAME_9     209
 #define FISH_2_FRAME_10     210
 #define FISH_2_FRAME_11     999
+
+#define IDR_NEW_YEAR_FIRST 301
+#define FISH_NEW_YEAR_1 301
+#define FISH_NEW_YEAR_2 302
+#define FISH_NEW_YEAR_3 303
+#define FISH_NEW_YEAR_4 304
+#define FISH_NEW_YEAR_5 305
+#define FISH_NEW_YEAR_6 306
+
 #define IDR_FRAME_COUNT 6
 #define IDR_FRAME_2_COUNT 10
+#define IDR_NEW_YEAR_COUNT 6
 #define TRAY_ICON 501
 #define CONFIG 601

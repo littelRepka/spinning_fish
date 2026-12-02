@@ -17,7 +17,7 @@ class Fish
 {
 public:
     Fish() = default;
-    ~Fish() = default;
+    ~Fish();
 
     HWND      hwnd_  = nullptr;
     HINSTANCE hInst_ = nullptr;
@@ -35,6 +35,7 @@ public:
     // Состояние (доступно контроллеру)
     int  BASE_Y = 720;
     int  BASE_X = 1400;
+    float rotation = 90;
     bool paused_anim_        = false;
     bool paused_move        = true;
     bool paused_move_hard_   = true;

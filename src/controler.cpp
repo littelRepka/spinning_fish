@@ -42,7 +42,7 @@ bool controler::Create(HINSTANCE hInstance) {
 
     Fish* f =new Fish;
 
-    if(!f->Create(hInst_ , &walkFrames)){
+    if(!f->Create(hInst_ , &newYear)){
         MessageBox(nullptr, L"Не удалось создать селедку", L"Ошибка", MB_ICONERROR);
     }
     fisch_.push_back(f);
@@ -120,6 +120,16 @@ bool controler::LoadSprites(const std::string& /*dir*/) {
         Frame f;
         LoadFrame(ptr, size, f);
         idleFrames.push_back(f);
+    }
+    for (int i = 0; i < IDR_NEW_YEAR_COUNT; i++) {
+        HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(IDR_NEW_YEAR_FIRST + i), RT_RCDATA);
+        HGLOBAL data = LoadResource(nullptr, res);
+        const void* ptr = LockResource(data);
+        int size = SizeofResource(nullptr, res);
+
+        Frame f;
+        LoadFrame(ptr, size, f);
+        newYear.push_back(f);
     }
     return true;
 }
@@ -200,6 +210,8 @@ void controler::ShowTrayMenu() {
     AppendMenu(hMenu, MF_SEPARATOR, 0, nullptr);
     AppendMenu(hMenu, MF_STRING, IDM_NEW, L"ДОБАВИТЬ СЕЛЁДКУ");
     AppendMenu(hMenu, MF_SEPARATOR, 0, nullptr);
+    AppendMenu(hMenu, MF_STRING, IDM_DELETE, L"Оставить одну");
+    AppendMenu(hMenu, MF_SEPARATOR, 0, nullptr);
     AppendMenu(hMenu, MF_STRING, IDM_EXIT, L"Выход");
 
     SetForegroundWindow(hwnd_);
@@ -218,23 +230,28 @@ void controler::NewFisch(){
     std::mt19937 gen(rd());
     std::uniform_int_distribution<int> dist_x(200, 1400);
     std::uniform_int_distribution<int> dist_y(200, 720);
-    std::uniform_int_distribution<int> type(0, 1);
+    std::uniform_int_distribution<int> type(1, 5);
     std::uniform_real_distribution<float> speed_mode(-1.5 , 1.5);
 
     Fish* f = new Fish;
-    
-    if(type(gen) == 0){
-        if (!f->Create(hInst_, &walkFrames)) {
+    int t = type(gen);
+    if(t == 1){
+        if (!f->Create(hInst_, &newYear)) {
             delete f;
             return;
         }
         f->reversed_on =true;
-    }else{
+    }else if(t == 2){
         if (!f->Create(hInst_, &idleFrames)) {
             delete f;
             return;
         }
         f->reversed_on = false;
+    }else{
+        if (!f->Create(hInst_, &walkFrames)) {
+            delete f;
+            return;
+        }
     }
 
     f->paused_anim_ = paused_anim_;
@@ -369,6 +386,13 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         case IDM_NEW:
             
             self->NewFisch();
+            break;
+        case IDM_DELETE:
+            self->fisch_len_ = self->fisch_.size();
+            for(int i = 0 ; i < self->fisch_len_-1 ; i++){
+                delete self->fisch_.back();
+                self->fisch_.pop_back();
+            }
             break;
         case IDM_EXIT:
             DestroyWindow(hwnd);

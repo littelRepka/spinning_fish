@@ -18,5 +18,13 @@ FISH_2_FRAME_8 RCDATA "resources/sprites_1/ezgif-frame-009.png"
 FISH_2_FRAME_9 RCDATA "resources/sprites_1/ezgif-frame-010.png"
 FISH_2_FRAME_10 RCDATA "resources/sprites_1/ezgif-frame-011.png"
 FISH_2_FRAME_11 RCDATA "resources/sprites_1/ezgif-frame-012.png"
+
+FISH_NEW_YEAR_1 RCDATA "resources/new_year/frame-1.png"
+FISH_NEW_YEAR_2 RCDATA "resources/new_year/frame-2.png"
+FISH_NEW_YEAR_3 RCDATA "resources/new_year/frame-3.png"
+FISH_NEW_YEAR_4 RCDATA "resources/new_year/frame-4.png"
+FISH_NEW_YEAR_5 RCDATA "resources/new_year/frame-5.png"
+FISH_NEW_YEAR_6 RCDATA "resources/new_year/frame-6.png"
+
 TRAY_ICON ICON  "resources/fish_icon.ico"
 CONFIG RCDATA "resources/conf.txt"

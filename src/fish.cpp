@@ -20,8 +20,8 @@ bool Fish::Create(HINSTANCE hInstance, const std::vector<Frame> * frames) {
     int screenH = GetSystemMetrics(SM_CYSCREEN);
     posX_ = static_cast<float>((screenW - SPRITE_W) / 2);
     posY_ = static_cast<float>((screenH - SPRITE_H) / 2);
-    BASE_Y = screenH - 155;
-    BASE_X = screenW - 130;
+    BASE_Y = screenH - 135;
+    BASE_X = screenW - 100;
 
     DWORD exStyle = WS_EX_LAYERED
                   | WS_EX_TRANSPARENT
@@ -242,4 +242,12 @@ LRESULT CALLBACK Fish::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
     }
 
     return DefWindowProc(hwnd, msg, wParam, lParam);
+}
+
+Fish::~Fish(){
+    if(hwnd_){
+        SetWindowLongPtr(hwnd_, GWLP_USERDATA, 0);
+        DestroyWindow(hwnd_);
+        hwnd_ =nullptr;
+    }
 }
