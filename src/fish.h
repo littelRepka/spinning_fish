@@ -45,6 +45,7 @@ public:
     bool isWalking_          = true;
     int  curFrame_           = 0;
     int  reversed_on = true;
+    bool auto_mode = true;
 
     float speed_mod= 0;
 

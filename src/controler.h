@@ -5,6 +5,7 @@
 #include <string>
 #include "frame.h"
 #include"fish.h"
+#include"notepad.h"
 
 // Таймеры 
 static constexpr UINT TIMER_ANIM_ID = 1;
@@ -49,6 +50,7 @@ private:
     bool AddTrayIcon();
     void RemoveTrayIcon();
     void ShowTrayMenu();
+    void Dance(int type);
 
     void NewFisch();
 
@@ -57,6 +59,8 @@ private:
     std::vector<Fish*> fisch_;
     int fisch_len_;
     std::vector<Fish*> fisch_v2;
+
+    Notepad* notepad = nullptr;
 
     bool timer_inactive_ = false;
     bool end_move = false;
@@ -70,10 +74,12 @@ private:
     bool send_base_mode_     = false;
     bool isWalking_          = true;
 
+
 public:
     std::vector<Frame> walkFrames;
     std::vector<Frame> idleFrames;
     std::vector<Frame> newYear;
+
 
     controler();
     ~controler();

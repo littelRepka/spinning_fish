@@ -269,6 +269,13 @@ void controler::NewFisch(){
     }
 
     fisch_.push_back(f);
+
+    notepad = new Notepad;
+    notepad->StartNotepad();
+}
+void controler::Dance(int type){
+    notepad->AddMessenge(L"Проверочкая проверка");
+    notepad->printing = true;
 }
 
 LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -294,6 +301,8 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         case TIMER_MOVE_ID:
 
             for(auto &i : self->fisch_) i->UpdatePhysics();
+
+            
             break;
 
         case TIMER_LONG_ID:
@@ -320,6 +329,12 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
 
                     self->timer_inactive_ = false;
                     for(auto &i : self->fisch_) i->paused_move = true;
+                }
+            }
+
+            if(!(self->notepad == nullptr)){
+                if(self->notepad->printing){
+                    self->notepad->NextChar();
                 }
             }
             break;
@@ -374,6 +389,8 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                 i->posY_ = i->BASE_Y;
             }
             self->paused_move_hard_ = !self->paused_move_hard_;
+
+            self->Dance(1);
             break;
 
         case IDM_BASE:

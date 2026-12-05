@@ -116,6 +116,7 @@ void Fish::DrawCurrentFrame(HDC hdc) {
 // Летание
 void Fish::UpdatePhysics() {
     if (send_base_mode_) return;
+    if (!auto_mode) return;
     if (paused_move_hard_ && paused_move) {
         SetWindowPos(hwnd_, HWND_TOPMOST,
                  static_cast<int>(BASE_X), static_cast<int>(BASE_Y),
