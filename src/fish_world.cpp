@@ -167,7 +167,7 @@ bool move(FishState& fish, const std::vector<WorldRect>& regions, double seconds
 } // namespace
 
 AnimationDefinitions DefaultAnimations() {
-    return {{{6, 10, true, 60, 120}, {10, 10, false, 60, 120}, {6, 10, true, 60, 120}}};
+    return {{{6, 10, true, 60, 120}, {12, 10, false, 60, 120}, {6, 10, true, 60, 120}}};
 }
 
 FishWorld::FishWorld(std::vector<WorldRect> monitors, AnimationDefinitions animations)
