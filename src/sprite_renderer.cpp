@@ -337,6 +337,14 @@ void SpriteRenderer::setTargets(const std::vector<RenderTarget>& targets) {
     impl_->releaseTargets();
     impl_->targetDescriptions = targets;
     try { impl_->createTargets(); }
+    catch (const GraphicsError& error) {
+        impl_->releaseTargets();
+        if (!deviceLost(error.result)) throw;
+        impl_->stats.lastDeviceRemovalReason = impl_->d3d->GetDeviceRemovedReason();
+        // createGpu rebuilds and retries the requested target descriptions once.
+        // It must not restore the topology that was detached above.
+        rebuildDevice();
+    }
     catch (...) { impl_->releaseTargets(); throw; }
 }
 

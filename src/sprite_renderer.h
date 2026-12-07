@@ -60,8 +60,10 @@ public:
                     RendererOptions options = {});
     // Replaces all targets, including their backbuffers. Detach old targets
     // before destroying their HWNDs. An empty list releases all targets.
-    // Invalid input preserves the old targets; graphics failure throws and
-    // leaves no targets attached. The controller must report graphics failures.
+    // Invalid input preserves the old targets. Recognized device loss rebuilds
+    // the device and retries the requested topology once. Other graphics
+    // failures (or a failed retry) throw with no targets attached, for orderly
+    // controller shutdown.
     void setTargets(const std::vector<RenderTarget>& targets);
     void render(const std::vector<RenderSprite>& sprites, bool visible = true);
     void rebuildDevice();

@@ -1,10 +1,10 @@
 #include "sprite_renderer.h"
+#include "native_desktop.h"
 #include <cmath>
 #include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <string>
-#include <thread>
 
 namespace {
 bool useWarp = true;
@@ -163,16 +163,8 @@ void manySpritesUseOneTargetAndPersistentAtlas() {
 int main(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--hardware") useWarp = false;
     else if (argc != 1) { std::cerr << "Usage: renderer_smoke [--hardware]\n"; return 2; }
-    // Never switch desktops and never create any test HWND on the input desktop.
-    const std::wstring name = L"FishRendererSmoke-" + std::to_wstring(GetCurrentProcessId());
-    HDESK desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0,
-                                   DESKTOP_CREATEWINDOW | DESKTOP_READOBJECTS |
-                                       DESKTOP_WRITEOBJECTS | DESKTOP_ENUMERATE, nullptr);
-    if (!desktop) { std::cerr << "CreateDesktop failed: " << GetLastError() << '\n'; return 1; }
-    std::exception_ptr error;
-    std::thread worker([&] {
-        try {
-            require(SetThreadDesktop(desktop) != FALSE, "SetThreadDesktop failed");
+    try {
+        test_support::onPrivateDesktop(L"FishRendererSmoke", [](HDESK) {
             WNDCLASSW cls{};
             cls.hInstance = GetModuleHandleW(nullptr);
             cls.lpfnWndProc = DefWindowProcW;
@@ -187,11 +179,8 @@ int main(int argc, char** argv) {
             }
             catch (...) { UnregisterClassW(cls.lpszClassName, cls.hInstance); throw; }
             UnregisterClassW(cls.lpszClassName, cls.hInstance);
-        } catch (...) { error = std::current_exception(); }
-    });
-    worker.join();
-    const BOOL closed = CloseDesktop(desktop);
-    try { if (error) std::rethrow_exception(error); require(closed != FALSE, "CloseDesktop failed"); }
+        });
+    }
     catch (const std::exception& e) { std::cerr << "FAIL: " << e.what() << '\n'; return 1; }
     std::cout << "PASS: renderer pixels, animations, reflection, order, hidden, topology and device rebuild"
               << " on private desktop (" << (useWarp ? "WARP" : "hardware") << ")\n";

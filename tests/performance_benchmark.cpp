@@ -1,6 +1,7 @@
 #include "overlay_host.h"
 #include "fish_world.h"
 #include "sprite_renderer.h"
+#include "native_desktop.h"
 #include <d3d11.h>
 #include <dxgi.h>
 #include <wrl/client.h>
@@ -16,7 +17,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <vector>
 
 namespace {
@@ -310,37 +310,16 @@ void printResults(const std::vector<Result>& results, const Options& options) {
 }
 
 std::vector<Result> onPrivateDesktop(const Options& options) {
-    const std::wstring name = L"FishPerformance-" + std::to_wstring(GetCurrentProcessId());
-    const HDESK desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0,
-        DESKTOP_CREATEWINDOW | DESKTOP_READOBJECTS | DESKTOP_WRITEOBJECTS | DESKTOP_ENUMERATE, nullptr);
-    require(desktop != nullptr, "CreateDesktop failed");
     std::vector<Result> results;
-    std::exception_ptr failure;
-    try {
-        std::thread worker([&] {
-            const HDESK previous = GetThreadDesktop(GetCurrentThreadId());
-            bool attached = false;
-            DPI_AWARENESS_CONTEXT previousDpi = nullptr;
-            try {
-                require(previous != nullptr, "GetThreadDesktop failed");
-                require(SetThreadDesktop(desktop) != FALSE, "SetThreadDesktop failed");
-                attached = true;
-                previousDpi = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-                require(previousDpi != nullptr, "SetThreadDpiAwarenessContext failed");
-                results = runBenchmark(options, desktop);
-            } catch (...) { failure = std::current_exception(); }
-            if (previousDpi) SetThreadDpiAwarenessContext(previousDpi);
-            if (attached && !SetThreadDesktop(previous) && !failure)
-                failure = std::make_exception_ptr(std::runtime_error("restoring worker desktop failed"));
-        });
-        worker.join();
-    } catch (...) {
-        CloseDesktop(desktop);
-        throw;
-    }
-    const BOOL closed = CloseDesktop(desktop);
-    if (failure) std::rethrow_exception(failure);
-    require(closed != FALSE, "CloseDesktop failed after worker detached");
+    test_support::onPrivateDesktop(L"FishPerformance", [&](HDESK desktop) {
+        const auto previousDpi = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        require(previousDpi != nullptr, "SetThreadDpiAwarenessContext failed");
+        struct RestoreDpi {
+            DPI_AWARENESS_CONTEXT previous;
+            ~RestoreDpi() { SetThreadDpiAwarenessContext(previous); }
+        } restore{previousDpi};
+        results = runBenchmark(options, desktop);
+    });
     return results;
 }
 } // namespace
