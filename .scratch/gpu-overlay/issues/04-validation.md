@@ -1,6 +1,6 @@
 # Сборка, интеграционные и нагрузочные проверки
 Status: ready-for-agent
-Blocked by: 03
+Blocked by: 03, 04a
 
 Spec: ../spec.md
 
