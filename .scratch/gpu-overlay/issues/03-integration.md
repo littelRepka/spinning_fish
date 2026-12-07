@@ -1,6 +1,6 @@
 # Контроллер, окна и команды
 Status: ready-for-agent
-Blocked by: 01, 02
+Blocked by: 01, 02, 03a
 
 Spec: ../spec.md
 
