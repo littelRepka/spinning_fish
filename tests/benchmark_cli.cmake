@@ -1,0 +1,25 @@
+if(NOT EXISTS "${BENCHMARK}")
+    message(FATAL_ERROR "Build performance_benchmark before running its CLI check")
+endif()
+
+function(check_cli expected)
+    execute_process(COMMAND "${BENCHMARK}" ${ARGN}
+                    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE error
+                    TIMEOUT 5)
+    if(NOT "${result}" STREQUAL "${expected}")
+        message(FATAL_ERROR "benchmark ${ARGN}: expected exit ${expected}, got ${result}\n${output}${error}")
+    endif()
+    if(expected EQUAL 0 AND NOT output MATCHES "Usage:")
+        message(FATAL_ERROR "--help must print usage")
+    endif()
+    if(expected EQUAL 2 AND NOT error MATCHES "Usage error:")
+        message(FATAL_ERROR "Invalid arguments must explain the usage error on stderr")
+    endif()
+endfunction()
+
+check_cli(0 --help)
+check_cli(2 --samples 0)
+check_cli(2 --warmup invalid)
+check_cli(2 --seed 4294967296)
+check_cli(2 --samples)
+check_cli(2 --unknown)
