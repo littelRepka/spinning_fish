@@ -1,5 +1,6 @@
 # Прозрачные окна мониторов и ввод
-Status: ready-for-agent
+Status: in-progress
+Owner: codex/gpu-host (OverlayHost)
 Blocked by: none
 
 Spec: ../spec.md
