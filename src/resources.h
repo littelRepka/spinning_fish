@@ -13,14 +13,14 @@
 #define FISH_2_FRAME_1     202
 #define FISH_2_FRAME_2     203
 #define FISH_2_FRAME_3     204
-#define FISH_2_FRAME_4     999
-#define FISH_2_FRAME_5     205
-#define FISH_2_FRAME_6     206
-#define FISH_2_FRAME_7     207
-#define FISH_2_FRAME_8     208
-#define FISH_2_FRAME_9     209
-#define FISH_2_FRAME_10     210
-#define FISH_2_FRAME_11     999
+#define FISH_2_FRAME_4     205
+#define FISH_2_FRAME_5     206
+#define FISH_2_FRAME_6     207
+#define FISH_2_FRAME_7     208
+#define FISH_2_FRAME_8     209
+#define FISH_2_FRAME_9     210
+#define FISH_2_FRAME_10     211
+#define FISH_2_FRAME_11     212
 
 #define IDR_NEW_YEAR_FIRST 301
 #define FISH_NEW_YEAR_1 301
@@ -31,7 +31,7 @@
 #define FISH_NEW_YEAR_6 306
 
 #define IDR_FRAME_COUNT 6
-#define IDR_FRAME_2_COUNT 10
+#define IDR_FRAME_2_COUNT 12
 #define IDR_NEW_YEAR_COUNT 6
 #define TRAY_ICON 501
 #define CONFIG 601
