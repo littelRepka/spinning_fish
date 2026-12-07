@@ -216,6 +216,17 @@ void animation_phase_does_not_overflow_for_large_valid_rates() {
     require(std::isfinite(world.Fish().back().animationTime), "animation phase stays finite");
 }
 
+void the_default_idle_animation_uses_all_twelve_resource_frames() {
+    fish::FishWorld world({{0, 0, 1000, 1000}});
+    world.AddFish({fish::AnimationKind::Idle, {}, {}, {0, 0}});
+    world.Update(1);
+    require(world.Fish().back().frame == 10, "default idle includes frame ten");
+    world.Update(0.1);
+    require(world.Fish().back().frame == 11, "default idle includes frame eleven");
+    world.Update(0.1);
+    require(world.Fish().back().frame == 0, "default idle wraps after all twelve frames");
+}
+
 void speed_uses_elapsed_seconds() {
     fish::FishWorld whole({{0, 0, 2000, 1200}});
     fish::FishWorld split({{0, 0, 2000, 1200}});
@@ -248,7 +259,8 @@ int main() {
         a_sprite_that_fills_one_axis_can_still_move_on_the_other();
         malformed_spawn_data_is_rejected_without_changing_the_world();
         animation_phase_does_not_overflow_for_large_valid_rates();
-        std::cout << "world_tests: 12 passed\n";
+        the_default_idle_animation_uses_all_twelve_resource_frames();
+        std::cout << "world_tests: 13 passed\n";
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << "world_tests: " << error.what() << '\n';

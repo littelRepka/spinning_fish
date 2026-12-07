@@ -8,7 +8,7 @@ Spec: ../spec.md
 
 Результат
 - Реализован независимый от Win32/GDI/GPU модуль src/fish_world.h/.cpp, данные хранятся в vector<FishState> в порядке рисования.
-- Начальная рыба NewYear; доступны Walk, Idle и NewYear. По умолчанию 60x120, 10 FPS, Walk/NewYear ping-pong с зеркалированием после четырёх разворотов, Idle — цикл. Определения кадров/размеров/частоты задаются конструктору.
+- Начальная рыба NewYear; доступны Walk, Idle и NewYear. По умолчанию 60x120, 6/12/6 кадров (Walk/Idle/NewYear), 10 FPS, Walk/NewYear ping-pong с зеркалированием после четырёх разворотов, Idle — цикл. Определения кадров/размеров/частоты задаются конструктору.
 - Движение использует px/s и фактический dt. Вычисляется доступная область прямоугольника спрайта внутри объединения мониторов: общие границы проходимы, gaps отражают движение, смещённые соседние экраны допускают диагональный переход в течение кадра.
 - Неактивность >=120 секунд разрешает полёт; ввод возвращает выбранный пользователем режим. Пауза останавливает только анимацию. Скрытый мир может обновляться, видимость предоставляет контроллеру флаг для пропуска отрисовки.
 - Выбирается последняя нарисованная рыба; перетаскивание сохраняет смещение курсора и меняет только её позицию/базу. Завершение фиксирует базу, отмена восстанавливает исходное состояние. Скрытие, смена экранов и LeaveOne отменяют размещение.
@@ -39,11 +39,13 @@ TDD / RED → GREEN
 - Невалидная скорость: `non-finite velocity is rejected at the public seam`.
 - Очень высокая конечная частота: `whole large-rate mirror periods preserve direction`; фаза теперь ограничена периодом, без переполнения общего счётчика.
 
+- После слияния renderer fix с 12 Idle-кадрами: default idle includes frame ten; DefaultAnimations синхронизирован с 6/12/6 кадрами.
+
 Итоговый GREEN
-- `g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc tests/world_tests.cpp src/fish_world.cpp -o work/world_tests.exe` и запуск: `world_tests: 12 passed`.
+- `g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc tests/world_tests.cpp src/fish_world.cpp -o work/world_tests.exe` и запуск: `world_tests: 13 passed`.
 - `cmake -S tests -B work/world-msvc -G "Visual Studio 17 2022" -A x64`.
 - `cmake --build work/world-msvc --config Release`: MSVC 19.42, Windows SDK 10.0.26100.0, без предупреждений.
-- `ctest --test-dir work/world-msvc -C Release --output-on-failure`: 1/1 тест, внутри 12 поведенческих сценариев.
+- `ctest --test-dir work/world-msvc -C Release --output-on-failure`: 1/1 тест, внутри 13 поведенческих сценариев.
 - `git diff --check`: чисто.
 
 Ограничения / договорённости
