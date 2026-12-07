@@ -1,5 +1,5 @@
 # Синхронизация с новым main85a4d15
-Status: ready-for-agent
+Status: in-progress (codex/gpu-upstream)
 Blocked by: 03
 
 Spec: ../spec.md
