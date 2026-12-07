@@ -11,7 +11,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 add_compile_definitions(UNICODE _UNICODE NOMINMAX _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A000001)
 add_compile_options(/W4 /permissive- /utf-8)
 
-add_library(fish_world_model STATIC src/fish_world.cpp)
+add_library(fish_world_model STATIC src/fish_world.cpp src/sings.cpp)
 target_include_directories(fish_world_model PUBLIC src)
 add_library(fish_graphics STATIC src/sprite_renderer.cpp src/overlay_host.cpp)
 target_include_directories(fish_graphics PUBLIC src)
