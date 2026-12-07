@@ -1,6 +1,6 @@
 # Обзор и исправления
 Status: ready-for-agent
-Blocked by: 04
+Blocked by: 04, 06
 
 Spec: ../spec.md
 
