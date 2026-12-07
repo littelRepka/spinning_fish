@@ -1,8 +1,8 @@
 #include "overlay_host.h"
+#include "native_desktop.h"
 #include <iostream>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <chrono>
 
 namespace {
@@ -363,16 +363,8 @@ void NativeHitTestingPassesThroughToAnIndependentProcess() {
 int wmain(int argc, wchar_t** argv) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (argc == 2 && std::wstring(argv[1]) == L"--underlay") return RunUnderlayProcess();
-    const std::wstring name = L"SpinningFishOverlayTests-" + std::to_wstring(GetCurrentProcessId());
-    HDESK desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
-    if (!desktop) {
-        std::cerr << "CreateDesktop failed: " << GetLastError() << '\n';
-        return 1;
-    }
-    std::string error;
-    std::thread worker([&] {
-        try {
-            Require(SetThreadDesktop(desktop) != FALSE, "test thread must use private desktop");
+    try {
+        test_support::onPrivateDesktop(L"SpinningFishOverlayTests", [](HDESK) {
             TwoMonitorTargetsPreservePhysicalCoordinates();
             ShowHideKeepsTargetsAndDestructionDoesNotQuitThePump();
             InvalidCreationLeavesNoPartialTargetsAndAllowsRetry();
@@ -384,14 +376,9 @@ int wmain(int argc, wchar_t** argv) {
             NativeDpiChangeUsesTheSafeRendererOrderAndPreservesMonitorGeometry();
             NativeMonitorEnumerationCreatesOnlyHiddenTargetsOnThePrivateDesktop();
             NativeHitTestingPassesThroughToAnIndependentProcess();
-        } catch (const std::exception& exception) {
-            error = exception.what();
-        }
-    });
-    worker.join();
-    CloseDesktop(desktop);
-    if (!error.empty()) {
-        std::cerr << "FAIL: " << error << '\n';
+        });
+    } catch (const std::exception& error) {
+        std::cerr << "FAIL: " << error.what() << '\n';
         return 1;
     }
     std::cout << "PASS: OverlayHost native public seam (private desktop)\n";

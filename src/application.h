@@ -42,6 +42,9 @@ public:
     Application& operator=(const Application&) = delete;
     void Initialize(HINSTANCE instance, ApplicationOptions options = {});
     void Execute(ApplicationCommand command);
+    // Opens the native notification-area menu at a physical screen point on
+    // this UI thread. The notification callback supplies the cursor position.
+    void ShowTrayMenu(POINT screenPoint);
     // One bounded real-time update. Idle time is sampled from Windows by Run;
     // tests supply it directly. No catch-up queue and no drawing while hidden.
     void Tick(double elapsedSeconds, double idleSeconds);

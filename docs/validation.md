@@ -21,13 +21,15 @@ ctest --test-dir work/build-x86 -C Release --output-on-failure
 на x64 и x86. `dumpbin /dependents` у обоих GUI EXE показывает только
 системные DLL: d3d11, d2d1, dcomp, ole32, USER32, SHELL32, ADVAPI32 и
 KERNEL32. Импортов VCRUNTIME/MSVCP/UCRT DLL нет. Размеры EXE:
-x64 — 482304 bytes, x86 — 421888 bytes. Кадры и значок встроены в `.rsrc`.
+x64 — 483328 bytes, x86 — 423424 bytes. Кадры и значок встроены в `.rsrc`.
 
 CTest проверяет публичные границы модели, renderer, host и Application.
 Native-сценарии создают частный Windows desktop до создания HWND;
 `SwitchDesktop` и `SendInput` не вызываются. Application запускается с
 `tray=false`, `autostart=false`, WARP и управляемой конфигурацией мониторов.
-Его тесты закрывают окна, восстанавливают desktop потока и закрывают HDESK.
+Общий test-support runner создаёт desktop/поток, восстанавливает desktop
+потока и проверяет закрытие HDESK у renderer, host, Application и benchmark.
+Каждый сценарий отдельно владеет своими окнами и освобождает их.
 Renderer readback включается только в проверках пикселей и восстановления.
 
 | Проверка | Подтверждённое поведение |
@@ -35,7 +37,7 @@ Renderer readback включается только в проверках пик
 | `fish_world_behaviour` | Время движения/анимации, режимы, границы и размещение через FishWorld |
 | `renderer_native_smoke` | Все 24 embedded PNG, premultiplied alpha, отражение и порядок спрайтов, стык экранов, resize, скрытие, GPU rebuild, пакет из 2048 спрайтов |
 | `overlay_host_native` | Стили и постоянные HWND мониторов, native capture/отмена размещения, отрицательные координаты и DPI/topology |
-| `application_native_smoke` | Startup/shutdown/restart/failed init, все команды через Execute, native close/drag/Escape/DPI/display callbacks, idle120, отсутствие draw/Present у скрытой или неизменной сцены, monitor removal и GPU recovery |
+| `application_native_smoke` | Startup/shutdown/restart/failed init, все команды через Execute, native close/drag/Escape/DPI/display callbacks, idle120, отсутствие draw/Present у скрытой или неизменной сцены, monitor removal, GPU recovery, продвижение анимации внутри настоящего native menu loop |
 | `benchmark_cli` | `--help` exit0; нулевой samples, нечисловой warmup, переполнение seed, отсутствующее значение и неизвестный флаг exit2 до native setup |
 
 В Application скрытый мир расширяется с 1 до **1001 рыбы**: draw/Present
@@ -51,11 +53,22 @@ USER/GDI objects, загрузки атласа и device generation. Показ
 уничтожением target и оставляет рыбу целиком на доступном экране. Полный GPU
 rebuild повышает generation и сохраняет readback текущей сцены. Скрытый rebuild
 и удаление монитора не рисуют; последующий показ рисует один кадр.
+`setTargets` также распознаёт device-loss HRESULT, пересоздаёт устройство и
+один раз повторяет новую topology. Тестируется реальный полный rebuild после
+смены target, но естественный сбой внутри `createTargets` не инжектировался;
+автоматического покрытия именно этого catch-path нет.
 
 Состояния проверяются через `Application::Snapshot`, `Readback` и публичные
 команды; native HWND/USER/GDI считаются средствами Windows. Тесты не читают
-частную реализацию. Native меню трея и реальная маршрутизация ввода требуют
-отдельного видимого запуска.
+частную реализацию. `ShowTrayMenu(POINT)` открывает тот же русский Win32 menu,
+что и callback значка трея, с заданной физической точкой экрана. На private
+desktop `EndMenu` по отдельному таймеру закрывает его через 350 ms; до возврата
+проверяются продвижение animationTime и новые Present. До исправления этот
+тест падал: внешний `Run` не исполнялся внутри `TrackPopupMenu`. Временный
+контроллерный таймер теперь использует общий с `Run` монотонный отсчёт времени,
+поэтому после закрытия меню прошедшее время не учитывается повторно. Таймер
+удаляется и при ошибке; исключения не выходят из Win32 callback.
+Клик по настоящему значку трея требует отдельного видимого запуска.
 
 ## Видимая проверка компонентов
 
@@ -68,9 +81,19 @@ Clicks=2, Wheels=1, Drags=3. Все собственные окна и проц�
 автозагрузка не изменялась.
 
 Это компонентная проверка композиции и ввода на данной Windows/AMD
-конфигурации. Она не является проверкой финального обычного Application
-или меню трея. Локальный исходный протокол находится в chat workspace
+конфигурации. Локальный исходный протокол находится в chat workspace
 `work/visual-probe/result.txt` (в репозиторий не входит).
+
+Отдельно запущен собранный GUI `spining-fish.exe --no-autostart` с аппаратной
+графикой поверх собственного синего окна. На скриншотах видна новогодняя рыба
+в разных позах, без непрозрачного полноэкранного фона. Инициализация значка
+трея завершилась без сообщения об ошибке. Существующее значение Run/SpiningFish
+совпало до и после запуска; автозагрузка не изменялась. Все собственные процессы
+проверки закрыты. Клик по меню настоящего значка не выполнен: инструмент не
+предоставил этот HWND. Попытка клика после автоматического закрытия синего
+receiver не подтверждает доставку ввода. Протокол обычного GUI:
+`work/visual-probe/application-result.txt` в chat workspace. Проверка проведена
+до исправлений обзора; финальные menu/timer исправления проверены native-тестами.
 
 ## Производительность и пределы
 
@@ -81,6 +104,21 @@ overlay HWND=1, process desktop HWND=2 (включая служебный IME), 
 Эти интервалы включают submission/Present, не измеряют завершение GPU и не
 подтверждают экранные 60 FPS. CTest не запускает этот замер и не сравнивает
 wall-clock время с порогами.
+
+Внешний native probe измерил cadence `Application::Run` при одном WARP-спрайте
+на private target 400×300, выбранном полёте и `WM_CLOSE` через 2500 ms.
+Исходный timeout `MsgWaitForMultipleObjectsEx` дал **35.880 submissions/s**
+(27.871 ms в среднем); только диагностический `timeBeginPeriod(1)` повысил
+результат до 59.586/s, что указало на округление timeout Windows.
+Производственный цикл теперь владеет одноразовым high-resolution waitable
+timer и ждёт его либо сообщения. Он не меняет системный timer period.
+Повтор с исправлением **без** `timeBeginPeriod` дал 149 отправок за 2.5158 s:
+**59.225 submissions/s**, 16.885 ms в среднем. Это диагностический замер
+отправок, без GPU readback; он не измеряет экранные FPS и не задаёт порога CI.
+На Windows 10 1703, не поддерживающей high-resolution flag, используется
+обычный одноразовый waitable timer с возможным округлением срока ОС. Этот
+fallback не проверялся на старой Windows. Оба пути обрабатывают один актуальный
+кадр, без очереди догоняющих обновлений.
 
 Минимальная ОС по используемым API — Windows 10 1703 (PMv2 DPI).
 Прогон на Windows 11, старой версии Windows 10, нескольких физических

@@ -1,4 +1,5 @@
 #include "application.h"
+#include "native_desktop.h"
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
@@ -248,30 +249,40 @@ void nativeLoopUsesElapsedTimeAndClosesThroughTheController() {
     app.Shutdown();
     require(!IsWindow(initial.controllerWindow), "shutdown must also destroy the controller window");
 }
+
+void CALLBACK closeNativeMenu(HWND, UINT, UINT_PTR, DWORD) noexcept { EndMenu(); }
+
+void nativeTrayMenuKeepsAnimationRunning() {
+    fish::Application app;
+    fish::ApplicationOptions options;
+    options.tray = options.autostart = false;
+    options.renderer.useWarp = true;
+    options.monitors = std::vector<OverlayMonitor>{{{0, 0, 400, 300}, 96}};
+    app.Initialize(GetModuleHandleW(nullptr), options);
+    const auto initial = app.Snapshot();
+    const UINT_PTR closer = SetTimer(nullptr, 0, 350, closeNativeMenu);
+    require(closer != 0, "cannot schedule private native menu close");
+    try { app.ShowTrayMenu({30, 30}); } catch (...) { KillTimer(nullptr, closer); throw; }
+    KillTimer(nullptr, closer);
+    const auto afterMenu = app.Snapshot();
+    require(afterMenu.fish.front().animationTime >= 0.1 &&
+            afterMenu.renderer.presents > initial.renderer.presents,
+            "native menu loop must advance animation and submit frames before returning");
+}
 }
 
 int main() {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    const auto name = L"SpinningFishApplicationTests-" + std::to_wstring(GetCurrentProcessId());
-    HDESK desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
-    if (!desktop) return 1;
-    std::string error;
-    std::thread worker([&] {
-        const auto previousDesktop = GetThreadDesktop(GetCurrentThreadId());
-        try {
-            require(previousDesktop != nullptr, "cannot get worker desktop");
-            require(SetThreadDesktop(desktop) != FALSE, "test must run on its private desktop");
+    try {
+        test_support::onPrivateDesktop(L"SpinningFishApplicationTests", [](HDESK) {
             startupAndShutdown();
             commandsAndRealTimeKeepTheWindowAndGpuBudgetConstant();
             nativePlacementMovesOneBaseAndCancellationRestoresIt();
             topologyAndDeviceRecoveryUseTheSameSceneAndLifecycle();
             nativeLoopUsesElapsedTimeAndClosesThroughTheController();
+            nativeTrayMenuKeepsAnimationRunning();
             require(nativeWindowCount() == 0, "application scenarios must leave no process windows");
-        } catch (const std::exception& exception) { error = exception.what(); }
-        if (!SetThreadDesktop(previousDesktop) && error.empty()) error = "cannot restore worker desktop";
-    });
-    worker.join();
-    if (!CloseDesktop(desktop) && error.empty()) error = "cannot close private desktop";
-    if (!error.empty()) { std::cerr << "FAIL: " << error << '\n'; return 1; }
+        });
+    } catch (const std::exception& error) { std::cerr << "FAIL: " << error.what() << '\n'; return 1; }
     std::cout << "PASS: Application public seam (private desktop)\n";
 }

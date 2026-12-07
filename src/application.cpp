@@ -15,10 +15,42 @@ namespace {
 constexpr wchar_t ControllerClass[] = L"SpinningFish.Controller";
 constexpr UINT TrayMessage = WM_APP + 1;
 constexpr UINT FirstCommand = 1001;
+constexpr UINT_PTR MenuTimer = 1;
+using Clock = std::chrono::steady_clock;
 
 std::runtime_error nativeError(const char* operation, DWORD error = GetLastError()) {
     return std::runtime_error(std::string(operation) + " (Win32 " + std::to_string(error) + ")");
 }
+
+// The frame deadline wakes the UI without changing the system timer period.
+// Windows 10 1703 lacks the high-resolution flag; use its ordinary one-shot
+// timer there (the OS may round its deadline). Neither path queues old frames.
+class FrameWait {
+public:
+    FrameWait() {
+        constexpr DWORD highResolution = 0x00000002;
+        timer_ = CreateWaitableTimerExW(nullptr, nullptr, highResolution, TIMER_MODIFY_STATE | SYNCHRONIZE);
+        if (!timer_ && (GetLastError() == ERROR_INVALID_PARAMETER || GetLastError() == ERROR_NOT_SUPPORTED))
+            timer_ = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_MODIFY_STATE | SYNCHRONIZE);
+        if (!timer_) throw nativeError("Cannot create application frame timer");
+    }
+    ~FrameWait() { CloseHandle(timer_); }
+    FrameWait(const FrameWait&) = delete;
+    FrameWait& operator=(const FrameWait&) = delete;
+    void until(Clock::time_point deadline) {
+        const auto remaining = deadline - Clock::now();
+        if (remaining <= Clock::duration::zero()) return;
+        using TimerUnits = std::chrono::duration<LONGLONG, std::ratio<1, 10000000>>;
+        LARGE_INTEGER due{};
+        due.QuadPart = -std::chrono::ceil<TimerUnits>(remaining).count();
+        if (!SetWaitableTimerEx(timer_, &due, 0, nullptr, nullptr, nullptr, 0))
+            throw nativeError("Cannot arm application frame timer");
+        if (MsgWaitForMultipleObjectsEx(1, &timer_, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_FAILED)
+            throw nativeError("Application frame wait failed");
+    }
+private:
+    HANDLE timer_ = nullptr;
+};
 void ensureAutostart() {
     HKEY key = nullptr;
     LSTATUS status = RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run",
@@ -68,6 +100,8 @@ struct Application::Impl {
     NOTIFYICONDATAW tray{};
     bool trayAdded = false;
     bool trayRequested = false;
+    bool menuTimerActive = false;
+    Clock::time_point previousTick{}, nextTick{};
     UINT taskbarCreated = 0;
     std::mt19937 random{std::random_device{}()};
     std::vector<RenderSprite> sprites;
@@ -95,6 +129,10 @@ struct Application::Impl {
                         self->showTrayMenu();
                     return 0;
                 }
+                if (message == WM_TIMER && wparam == MenuTimer && self->menuTimerActive) {
+                    self->sampleTick();
+                    return 0;
+                }
                 if (self->taskbarCreated != 0 && message == self->taskbarCreated && self->trayRequested) {
                     self->trayAdded = false;
                     self->addTray();
@@ -102,7 +140,10 @@ struct Application::Impl {
                 }
             }
         } catch (...) {
-            if (self) self->recordFailure();
+            if (self) {
+                self->recordFailure();
+                if (self->menuTimerActive) EndMenu();
+            }
             return 0;
         }
         if (message == WM_NCDESTROY) SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
@@ -137,6 +178,9 @@ struct Application::Impl {
     void showTrayMenu() {
         POINT cursor{};
         if (!GetCursorPos(&cursor)) throw nativeError("Cannot query cursor position");
+        showTrayMenu(cursor);
+    }
+    void showTrayMenu(POINT cursor) {
         HMENU menu = CreatePopupMenu();
         if (!menu) throw nativeError("Cannot create tray menu");
         struct CloseMenu { HMENU menu; ~CloseMenu() { DestroyMenu(menu); } } close{menu};
@@ -153,10 +197,20 @@ struct Application::Impl {
         append(ApplicationCommand::AddFish, L"ДОБАВИТЬ СЕЛЁДКУ");
         append(ApplicationCommand::LeaveOne, L"Оставить одну");
         append(ApplicationCommand::Exit, L"Выход");
+        // TrackPopupMenu owns a nested message loop. A temporary window timer
+        // lets that loop use the same elapsed-time sampler as Run.
+        if (!SetTimer(controller, MenuTimer, 16, nullptr))
+            throw nativeError("Cannot schedule animation during tray menu");
+        menuTimerActive = true;
+        struct StopMenuTimer {
+            Impl& self;
+            ~StopMenuTimer() { KillTimer(self.controller, MenuTimer); self.menuTimerActive = false; }
+        } stopTimer{*this};
         SetForegroundWindow(controller);
         const UINT selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | TPM_LEFTALIGN,
                                             cursor.x, cursor.y, 0, controller, nullptr);
         PostMessageW(controller, WM_NULL, 0, 0);
+        checkFailure();
         if (selected) execute(static_cast<ApplicationCommand>(selected - FirstCommand));
     }
 
@@ -292,11 +346,28 @@ struct Application::Impl {
         world->Update(elapsedSeconds);
         draw();
     }
+    void sampleTick() {
+        const auto now = Clock::now();
+        if (reschedule) nextTick = now;
+        if (now < nextTick) return;
+        LASTINPUTINFO input{sizeof(input)};
+        double idle = 0;
+        if (GetLastInputInfo(&input)) idle = static_cast<DWORD>(GetTickCount() - input.dwTime) / 1000.0;
+        tick(std::chrono::duration<double>(now - previousTick).count(), idle);
+        reschedule = false;
+        previousTick = now;
+        const auto interval = world->Hidden() ? std::chrono::milliseconds(250) :
+            world->Flying() ? std::chrono::milliseconds(16) :
+            world->AnimationPaused() ? std::chrono::milliseconds(1000) : std::chrono::milliseconds(100);
+        nextTick = now + interval;
+    }
     void shutdown() noexcept {
         shuttingDown = true;
         trayRequested = false;
         if (trayAdded) Shell_NotifyIconW(NIM_DELETE, &tray);
         trayAdded = false;
+        if (menuTimerActive) KillTimer(controller, MenuTimer);
+        menuTimerActive = false;
         rendererReady = false;
         try { if (initialized) renderer->setTargets({}); } catch (...) {}
         host.Destroy();
@@ -345,6 +416,7 @@ void Application::Initialize(HINSTANCE instance, ApplicationOptions options) {
         impl_->trayRequested = options.tray;
         if (options.tray) impl_->addTray();
         if (options.autostart) ensureAutostart();
+        impl_->previousTick = impl_->nextTick = Clock::now();
     } catch (...) { Shutdown(); throw; }
 }
 ApplicationSnapshot Application::Snapshot() const {
@@ -367,12 +439,13 @@ ApplicationSnapshot Application::Snapshot() const {
 }
 void Application::Shutdown() noexcept { impl_->shutdown(); }
 void Application::Execute(ApplicationCommand command) { impl_->execute(command); }
+void Application::ShowTrayMenu(POINT screenPoint) {
+    impl_->checkInitialized(); impl_->showTrayMenu(screenPoint); impl_->checkFailure();
+}
 void Application::Tick(double elapsedSeconds, double idleSeconds) { impl_->tick(elapsedSeconds, idleSeconds); }
 void Application::Run() {
     impl_->checkInitialized();
-    using Clock = std::chrono::steady_clock;
-    auto previousTick = Clock::now();
-    auto nextTick = previousTick;
+    FrameWait wait;
     while (impl_->running) {
         const auto messageStart = Clock::now();
         MSG message{};
@@ -384,25 +457,8 @@ void Application::Run() {
         }
         impl_->checkFailure();
         if (!impl_->running) break;
-        const auto now = Clock::now();
-        if (impl_->reschedule) nextTick = now;
-        if (now >= nextTick) {
-            LASTINPUTINFO input{sizeof(input)};
-            double idle = 0;
-            if (GetLastInputInfo(&input)) idle = static_cast<DWORD>(GetTickCount() - input.dwTime) / 1000.0;
-            impl_->tick(std::chrono::duration<double>(now - previousTick).count(), idle);
-            impl_->reschedule = false;
-            previousTick = now;
-            const auto interval = impl_->world->Hidden() ? std::chrono::milliseconds(250) :
-                impl_->world->Flying() ? std::chrono::milliseconds(16) :
-                impl_->world->AnimationPaused() ? std::chrono::milliseconds(1000) : std::chrono::milliseconds(100);
-            nextTick = now + interval;
-        }
-        const auto remaining = nextTick - Clock::now();
-        const DWORD wait = remaining <= Clock::duration::zero() ? 0 :
-            static_cast<DWORD>(std::chrono::ceil<std::chrono::milliseconds>(remaining).count());
-        if (MsgWaitForMultipleObjectsEx(0, nullptr, wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_FAILED)
-            throw nativeError("Application frame wait failed");
+        impl_->sampleTick();
+        wait.until(impl_->nextTick);
     }
     impl_->checkFailure();
 }
