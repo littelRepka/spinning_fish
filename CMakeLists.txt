@@ -63,4 +63,11 @@ if(BUILD_TESTING)
     add_test(NAME application_native_smoke COMMAND application_smoke)
     set_tests_properties(renderer_native_smoke overlay_host_native application_native_smoke
                          PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
+    if(BUILD_BENCHMARK)
+        # CLI-only: do not run performance samples or impose timing thresholds in CI.
+        add_test(NAME benchmark_cli COMMAND ${CMAKE_COMMAND}
+                 "-DBENCHMARK=$<TARGET_FILE:performance_benchmark>"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/benchmark_cli.cmake")
+        set_tests_properties(benchmark_cli PROPERTIES TIMEOUT 15)
+    endif()
 endif()

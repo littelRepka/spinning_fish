@@ -10,6 +10,22 @@ void require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
 }
 
+BOOL CALLBACK countProcessWindow(HWND window, LPARAM parameter) {
+    DWORD process = 0;
+    GetWindowThreadProcessId(window, &process);
+    if (process == GetCurrentProcessId()) ++*reinterpret_cast<unsigned*>(parameter);
+    return TRUE;
+}
+
+unsigned nativeWindowCount() {
+    unsigned count = 0;
+    SetLastError(ERROR_SUCCESS);
+    const BOOL enumerated = EnumDesktopWindows(GetThreadDesktop(GetCurrentThreadId()),
+        countProcessWindow, reinterpret_cast<LPARAM>(&count));
+    require(enumerated || GetLastError() == ERROR_SUCCESS, "cannot enumerate private-desktop windows");
+    return count;
+}
+
 void startupAndShutdown() {
     fish::Application app;
     fish::ApplicationOptions options;
@@ -59,18 +75,35 @@ void commandsAndRealTimeKeepTheWindowAndGpuBudgetConstant() {
             "explicit flight must survive recent input");
     app.Execute(fish::ApplicationCommand::Hide);
     const auto hidden = app.Snapshot();
-    for (int i = 0; i < 10; ++i) app.Execute(fish::ApplicationCommand::AddFish);
+    const auto windows = nativeWindowCount();
+    const auto userObjects = GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS);
+    const auto gdiObjects = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+    for (int i = 0; i < 1000; ++i) app.Execute(fish::ApplicationCommand::AddFish);
     app.Tick(0.5, 121);
     const auto many = app.Snapshot();
-    require(!many.visible && many.fish.size() == 11 && many.renderer.presents == hidden.renderer.presents,
+    require(!many.visible && many.fish.size() == 1001 && many.renderer.presents == hidden.renderer.presents &&
+            many.renderer.drawCalls == hidden.renderer.drawCalls,
             "hidden commands and ticks must not render or Present");
     require(many.targets.front().hwnd == initial.targets.front().hwnd && many.renderer.targetCount == 1 &&
-            many.renderer.atlasUploads == initial.renderer.atlasUploads,
+            many.renderer.atlasUploads == initial.renderer.atlasUploads &&
+            many.renderer.deviceGeneration == initial.renderer.deviceGeneration &&
+            nativeWindowCount() == windows && GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS) == userObjects &&
+            GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS) == gdiObjects,
             "adding fish must reuse the monitor window and shared GPU atlas");
+    app.Execute(fish::ApplicationCommand::Show);
+    const auto allShown = app.Snapshot();
+    require(allShown.visible && allShown.fish.size() == 1001 &&
+            allShown.renderer.presents == hidden.renderer.presents + 1 &&
+            allShown.renderer.submittedSprites == hidden.renderer.submittedSprites + 1001 &&
+            allShown.renderer.atlasUploads == initial.renderer.atlasUploads && nativeWindowCount() == windows &&
+            GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS) == userObjects &&
+            GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS) == gdiObjects,
+            "showing 1001 fish must submit one current scene without per-fish native resources");
+    app.Execute(fish::ApplicationCommand::Hide);
     app.Execute(fish::ApplicationCommand::LeaveOne);
     app.Execute(fish::ApplicationCommand::Show);
     const auto shown = app.Snapshot();
-    require(shown.fish.size() == 1 && shown.visible && shown.renderer.presents == hidden.renderer.presents + 1,
+    require(shown.fish.size() == 1 && shown.visible && shown.renderer.presents == hidden.renderer.presents + 2,
             "show must draw the latest scene once without replaying hidden frames");
     require(shown.fish.front().id == initial.fish.front().id,
             "leave one must preserve the initial fish");
@@ -156,6 +189,32 @@ void topologyAndDeviceRecoveryUseTheSameSceneAndLifecycle() {
     SendMessageW(changed.targets.front().hwnd, WM_DPICHANGED, MAKELONG(192, 192), reinterpret_cast<LPARAM>(&suggested));
     require(app.Snapshot().targets.front().dpi == 192 && app.Readback(0).width == 320,
             "native DPI notifications must traverse the same composition rebind path");
+    const auto beforeDisplay = app.Snapshot();
+    SendMessageW(changed.targets.front().hwnd, WM_DISPLAYCHANGE, 32, MAKELPARAM(320, 320));
+    require(app.Snapshot().targets.front().hwnd == changed.targets.front().hwnd &&
+            app.Snapshot().renderer.presents == beforeDisplay.renderer.presents,
+            "unchanged native display notification must preserve targets without redrawing");
+    app.Execute(fish::ApplicationCommand::Hide);
+    const auto beforeHiddenRecovery = app.Snapshot();
+    app.RebuildDevice();
+    app.ReconcileMonitors(std::vector<OverlayMonitor>{{{0, -100, 320, 220}, 144}});
+    const auto removedMonitor = app.Snapshot();
+    require(!removedMonitor.visible && removedMonitor.targets.size() == 1 &&
+            removedMonitor.targets.front().hwnd == changed.targets.back().hwnd &&
+            !IsWindow(changed.targets.front().hwnd) && removedMonitor.renderer.targetCount == 1 &&
+            removedMonitor.renderer.deviceGeneration == beforeHiddenRecovery.renderer.deviceGeneration + 1 &&
+            removedMonitor.renderer.presents == beforeHiddenRecovery.renderer.presents &&
+            removedMonitor.renderer.drawCalls == beforeHiddenRecovery.renderer.drawCalls,
+            "hidden GPU recovery and monitor removal must release the old target without drawing");
+    require(removedMonitor.fish.front().base.x >= 0 && removedMonitor.fish.front().base.x <= 260 &&
+            removedMonitor.fish.front().base.y >= -100 && removedMonitor.fish.front().base.y <= 100 &&
+            removedMonitor.fish.front().position.x >= 0 && removedMonitor.fish.front().position.x <= 260 &&
+            removedMonitor.fish.front().position.y >= -100 && removedMonitor.fish.front().position.y <= 100,
+            "monitor removal must keep the entire fish inside the remaining physical monitor");
+    app.Execute(fish::ApplicationCommand::Show);
+    require(app.Snapshot().renderer.presents == beforeHiddenRecovery.renderer.presents + 1 &&
+            app.Readback(0).width == 320,
+            "show after hidden recovery must render once using the surviving monitor");
     app.Shutdown();
     app.Initialize(GetModuleHandleW(nullptr), options);
     require(app.Snapshot().fish.size() == 1, "shutdown must release GPU ownership and permit a clean restart");
@@ -198,17 +257,21 @@ int main() {
     if (!desktop) return 1;
     std::string error;
     std::thread worker([&] {
+        const auto previousDesktop = GetThreadDesktop(GetCurrentThreadId());
         try {
+            require(previousDesktop != nullptr, "cannot get worker desktop");
             require(SetThreadDesktop(desktop) != FALSE, "test must run on its private desktop");
             startupAndShutdown();
             commandsAndRealTimeKeepTheWindowAndGpuBudgetConstant();
             nativePlacementMovesOneBaseAndCancellationRestoresIt();
             topologyAndDeviceRecoveryUseTheSameSceneAndLifecycle();
             nativeLoopUsesElapsedTimeAndClosesThroughTheController();
+            require(nativeWindowCount() == 0, "application scenarios must leave no process windows");
         } catch (const std::exception& exception) { error = exception.what(); }
+        if (!SetThreadDesktop(previousDesktop) && error.empty()) error = "cannot restore worker desktop";
     });
     worker.join();
-    CloseDesktop(desktop);
+    if (!CloseDesktop(desktop) && error.empty()) error = "cannot close private desktop";
     if (!error.empty()) { std::cerr << "FAIL: " << error << '\n'; return 1; }
     std::cout << "PASS: Application public seam (private desktop)\n";
 }
