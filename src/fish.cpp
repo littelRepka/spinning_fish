@@ -149,14 +149,18 @@ void Fish::UpdatePhysics() {
     } else if (posY_ > maxY) {
         posY_ = maxY; velY_ = -fabsf(velY_);
     }
-
-    SetWindowPos(hwnd_, HWND_TOPMOST,
+    if(rotation == 0){
+        SetWindowPos(hwnd_, HWND_TOPMOST,
                  static_cast<int>(posX_), static_cast<int>(posY_),
                  0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOREDRAW);
+    }else{
+
+    }
 }
-void Fish::MoveBase(bool* end){
+void Fish::MoveBase(bool* end, int* timer){
     end_move = end;
     send_base_mode_ = true;
+    timer_move = timer;
     //self->paused_anim_ = true;
     paused_move = true;
     paused_move_hard_ = true;
@@ -231,6 +235,7 @@ LRESULT CALLBACK Fish::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 
             *(self->end_move) =true;
+            *(self->timer_move) =1;
         }
 
         return 0;

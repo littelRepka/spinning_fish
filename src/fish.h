@@ -29,13 +29,13 @@ public:
     void NextFrame();
     void UpdatePhysics();
 
-    void MoveBase(bool *end);
+    void MoveBase(bool *end, int *);
     void EndMoveBase();
 
     // Состояние (доступно контроллеру)
     int  BASE_Y = 720;
     int  BASE_X = 1400;
-    float rotation = 90;
+    float rotation = 0;
     bool paused_anim_        = false;
     bool paused_move        = true;
     bool paused_move_hard_   = true;
@@ -52,6 +52,7 @@ public:
     float posY_       = 200.0f;
     
     bool *end_move  ;
+    int *timer_move;
     
     float velX_       = RAT_SPEED;
     float velY_       = RAT_SPEED;

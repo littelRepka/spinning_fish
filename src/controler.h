@@ -5,13 +5,14 @@
 #include <string>
 #include "frame.h"
 #include"fish.h"
+#include"signs.h"
 
 // Таймеры 
 static constexpr UINT TIMER_ANIM_ID = 1;
 static constexpr UINT TIMER_MOVE_ID = 2;
 static constexpr UINT TIMER_LONG_ID = 3;
 static constexpr UINT TIMER_ANIM_MS = 100; // ~10 FPS
-static constexpr UINT TIMER_MOVE_MS = 16;  // ~60 FPS
+static constexpr UINT TIMER_MOVE_MS = 32;  // ~60 FPS
 static constexpr UINT TIMER_LONG_MS = 1000;
 
 static constexpr int TIME_INACTIVE = 2 * 60000;
@@ -58,9 +59,13 @@ private:
     int fisch_len_;
     std::vector<Fish*> fisch_v2;
 
+    WitcherSigns *signs_analizer;
+
+
     bool timer_inactive_ = false;
     bool end_move = false;
     bool active_move = false;
+    //bool move_slop = false;
 
     bool paused_anim_        = false;
     bool paused_move        = true;
@@ -69,6 +74,7 @@ private:
     bool is_hidden_          = false;
     bool send_base_mode_     = false;
     bool isWalking_          = true;
+    int timer_moved = 0;
 
 public:
     std::vector<Frame> walkFrames;

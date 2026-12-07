@@ -1,7 +1,9 @@
 #include "controler.h"
 #include "resources.h"
-#include "stb_image.h"
 #include<random>
+#define STB_IMAGE_IMPLEMENTATION
+#include "stb_image.h"
+
 controler::controler() = default;
 
 controler::~controler() {
@@ -46,6 +48,8 @@ bool controler::Create(HINSTANCE hInstance) {
         MessageBox(nullptr, L"Не удалось создать селедку", L"Ошибка", MB_ICONERROR);
     }
     fisch_.push_back(f);
+
+    signs_analizer = new WitcherSigns;
 
 
     return true;
@@ -298,13 +302,19 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
 
         case TIMER_LONG_ID:
 
-            if(self->active_move && self->end_move){
-                self->active_move = false;
-                self->end_move = false;
+            if(self->timer_moved > 0){ //слоп перемещения
+                self->timer_moved++;
+            }
+            //self->active_move && self->end_move &&
+            if( self->timer_moved > 5){
+                //self->active_move = false;
+                //self->end_move = false;
                 for(auto &i : self->fisch_){
                     i->EndMoveBase();
                     i->paused_move_hard_ = self->paused_move_hard_;
                 }
+                //move_slop = true;
+                self->timer_moved = 0;
             }
             if(GetLastInputInfo(&self->last_act_)){
                 auto time = GetTickCount() - self->last_act_.dwTime;
@@ -322,6 +332,7 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                     for(auto &i : self->fisch_) i->paused_move = true;
                 }
             }
+          
             break;
         }
         return 0;
@@ -380,7 +391,7 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             self->active_move =true;
             self->end_move =false;
             for(auto &i : self->fisch_){
-                i->MoveBase(&self->end_move);
+                i->MoveBase(&self->end_move, &self->timer_moved);
             }
             break;
         case IDM_NEW:
