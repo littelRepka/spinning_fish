@@ -1,59 +1,50 @@
-//#include <windows.h>
-//#include "window.h"
-#include"controler.h"
-bool EnsureAutoStart() {
-    HKEY hKey = nullptr;
-    LSTATUS status = RegOpenKeyExW(
-        HKEY_CURRENT_USER,
-        L"Software\\Microsoft\\Windows\\CurrentVersion\\Run",
-        0,
-        KEY_QUERY_VALUE | KEY_SET_VALUE,
-        &hKey
-    );
-    if (status != ERROR_SUCCESS) {
-        return false;
-    }
+#include "application.h"
+#include <shellapi.h>
+#include <exception>
+#include <stdexcept>
+#include <string>
 
-    // Проверяем, есть ли уже запись
-    status = RegQueryValueExW(hKey, L"SpiningFish", nullptr, nullptr, nullptr, nullptr);
-    if (status == ERROR_SUCCESS) {
-        RegCloseKey(hKey);
-        return true;
-    }
-
-    // Если нет — получаем путь к текущему exe и записываем
-    wchar_t exePath[MAX_PATH]{};
-    DWORD len = GetModuleFileNameW(nullptr, exePath, MAX_PATH);
-    if (len == 0 || len >= MAX_PATH) {
-        RegCloseKey(hKey);
-        return false;
-    }
-
-    std::wstring quotedPath = L"\"" + std::wstring(exePath, len) + L"\"";
-    DWORD bytes = static_cast<DWORD>((quotedPath.size() + 1) * sizeof(wchar_t));
-
-    status = RegSetValueExW(
-        hKey,
-        L"SpiningFish",
-        0,
-        REG_SZ,
-        reinterpret_cast<const BYTE*>(quotedPath.c_str()),
-        bytes
-    );
-
-    RegCloseKey(hKey);
-    return status == ERROR_SUCCESS;
+namespace {
+std::wstring errorText(const char* message) {
+    const int size = MultiByteToWideChar(CP_UTF8, 0, message, -1, nullptr, 0);
+    if (size <= 0) return L"Неизвестная ошибка";
+    std::wstring result(static_cast<std::size_t>(size), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, message, -1, result.data(), size);
+    result.pop_back();
+    return result;
 }
-int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow) {
-    controler control;
-
-    if (!control.Create(hInstance)) {
-        MessageBox(nullptr, L"Не удалось создать окно", L"Ошибка", MB_ICONERROR);
+int runApplication(HINSTANCE instance) {
+    try {
+        fish::ApplicationOptions options;
+        int count = 0;
+        wchar_t** arguments = CommandLineToArgvW(GetCommandLineW(), &count);
+        if (!arguments) throw std::runtime_error("Cannot parse application command line");
+        struct FreeArguments { wchar_t** value; ~FreeArguments() { LocalFree(value); } } free{arguments};
+        for (int index = 1; index < count; ++index) {
+            const std::wstring argument = arguments[index];
+            if (argument == L"--no-autostart") options.autostart = false;
+            else if (argument == L"--no-tray") options.tray = false;
+            else if (argument == L"--warp") options.renderer.useWarp = true;
+            else throw std::invalid_argument("Unknown option; supported: --no-autostart, --no-tray, --warp");
+        }
+        fish::Application app;
+        app.Initialize(instance, options);
+        app.Run();
+        return 0;
+    } catch (const std::exception& exception) {
+        const auto message = L"Не удалось запустить или продолжить работу рыб.\n\n" + errorText(exception.what()) +
+            L"\n\nТребуется Windows 10 версии 1703 или новее с поддержкой Direct3D 11 и DirectComposition.";
+        MessageBoxW(nullptr, message.c_str(), L"Spinning Fish — ошибка", MB_OK | MB_ICONERROR);
+        return 1;
+    } catch (...) {
+        MessageBoxW(nullptr, L"Непредвиденная ошибка. Приложение завершено.", L"Spinning Fish — ошибка", MB_OK | MB_ICONERROR);
         return 1;
     }
-    if(!EnsureAutoStart()){
-        MessageBox(nullptr, L"Не удалось создать окно", L"Ошибка", MB_ICONERROR);
-    }
-    control.RunMessageLoop();
-    return 0;
 }
+}
+
+#ifdef FISH_CONSOLE
+int main() { return runApplication(GetModuleHandleW(nullptr)); }
+#else
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) { return runApplication(instance); }
+#endif

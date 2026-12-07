@@ -1,11 +1,8 @@
-name: Build MinGW (x86 & x64)
+name: Build and test MSVC (x86 & x64)
 
 on:
   push:
-    branches: [ "main", "master" ]
-    tags: [ "v*" ]
   pull_request:
-    branches: [ "main", "master" ]
   workflow_dispatch:
 
 permissions:
@@ -13,73 +10,40 @@ permissions:
 
 jobs:
   build:
-    name: Build (${{ matrix.name }})
-    runs-on: windows-latest
-
+    name: MSVC ${{ matrix.name }}
+    runs-on: windows-2022
     strategy:
       fail-fast: false
       matrix:
         include:
-          # 64-битная сборка (x86_64-w64-mingw32)
-          - name: MinGW-w64 (x86_64)
-            arch: x86_64
-            msystem: MINGW64
-            pkg_prefix: mingw-w64-x86_64
-
-          # 32-битная сборка (i686-w64-mingw32)
-          - name: MinGW-w64 (i686 / 32-bit)
-            arch: i686
-            msystem: MINGW32
-            pkg_prefix: mingw-w64-i686
-
+          - name: x64
+            platform: x64
+          - name: x86
+            platform: Win32
     steps:
-      # 1. Получение исходников
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      # 2. Настройка среды MSYS2 с нужным тулчейном
-      - name: Setup MSYS2 (${{ matrix.msystem }})
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: ${{ matrix.msystem }}
-          update: false
-          install: >-
-            ${{ matrix.pkg_prefix }}-gcc
-            ${{ matrix.pkg_prefix }}-cmake
-            ${{ matrix.pkg_prefix }}-ninja
-
-      # 3. Конфигурация CMake
-      - name: Configure CMake
-        shell: msys2 {0}
-        run: |
-          cmake -B build -G "Ninja" \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_CONSOLE=OFF
-
-      # 4. Сборка проекта
-      - name: Build
-        shell: msys2 {0}
-        run: |
-          cmake --build build --config Release
-
-      # 5. Подготовка чистого бинарника
-      - name: Prepare binary
-        shell: pwsh
-        run: |
-          Copy-Item build/spining-fish.exe "spining-fish-${{ matrix.arch }}.exe"
-
-      # 6. Загрузка бинарника в артефакты Actions
-      - name: Upload artifact
+      - name: Configure MSVC and Windows SDK
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A ${{ matrix.platform }} -DBUILD_TESTING=ON -DBUILD_CONSOLE=OFF
+      - name: Build Release with embedded assets and static runtime
+        run: cmake --build build --config Release --parallel
+      - name: Run model and private-desktop native checks
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Save native test logs
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: spining-fish-${{ matrix.arch }}
-          path: spining-fish-${{ matrix.arch }}.exe
-
-      # 7. Прикрепление чистого бинарника к GitHub Release (при теге v*)
-      - name: Release to GitHub
-        if: startsWith(github.ref, 'refs/tags/')
+          name: test-logs-${{ matrix.name }}
+          path: build/Testing/Temporary/
+      - name: Prepare standalone binary
+        run: Copy-Item build/Release/spining-fish.exe spining-fish-${{ matrix.name }}.exe
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: spining-fish-${{ matrix.name }}
+          path: spining-fish-${{ matrix.name }}.exe
+      - name: Attach binaries to tagged release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: spining-fish-${{ matrix.arch }}.exe
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          files: spining-fish-${{ matrix.name }}.exe
