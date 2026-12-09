@@ -12,7 +12,7 @@ file(GLOB HEADERS "src/*.h")
 file(GLOB RESOURCE "src/*.rc")
 
 # Опция: с консолью (отладка) или чистый GUI (финальный)
-option(BUILD_CONSOLE "Build as console application for debugging" OFF)
+option(BUILD_CONSOLE "Build as console application for debugging" ON)
 
 if(BUILD_CONSOLE)
     add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS} ${RESOURCE})

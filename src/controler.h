@@ -20,6 +20,9 @@ static constexpr int TIME_INACTIVE = 2 * 60000;
 // Трей 
 static constexpr UINT CTRL_WM_TRAYICON = WM_APP + 1;
 static constexpr UINT CTRL_TRAY_ID     = 1;
+//результат анализа из знаков  очередь основного потока.
+// wParam = int результата, lParam = seq снапшота 
+static constexpr UINT CTRL_WM_SIGN_RESULT = WM_APP + 2;
 
 // меню
 static constexpr UINT IDM_PAUSE = 1001;
@@ -53,13 +56,24 @@ private:
 
     void NewFisch();
 
+    void AnalisSign();
+    // Вызывается ТОЛЬКО из воркера (callback)
+    // PostMessageW в hwnd_ (result, seq) в очередь основного потока
+    void RealiseSing(int result, unsigned seq);
+    // UI-поток
+    void ApplySignResult(int result);
+
     static LRESULT CALLBACK WindowProc(HWND, UINT, WPARAM, LPARAM);
 
     std::vector<Fish*> fisch_;
     int fisch_len_;
     std::vector<Fish*> fisch_v2;
 
-    WitcherSigns *signs_analizer;
+    WitcherSigns *signs_analizer = nullptr;
+
+    unsigned last_applied_seq_ = 0;  // seq последнего результата
+    int      last_sign_result_ = 0;  // последний код
+
 
 
     bool timer_inactive_ = false;
@@ -75,6 +89,7 @@ private:
     bool send_base_mode_     = false;
     bool isWalking_          = true;
     int timer_moved = 0;
+
 
 public:
     std::vector<Frame> walkFrames;

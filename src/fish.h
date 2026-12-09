@@ -58,14 +58,15 @@ public:
     float velY_       = RAT_SPEED;
 
 private:
-   
+    
+
 
     const std::vector<Frame>* walkFrames_ = nullptr;
 
 
     // Летание
 
-    
+
     bool  facingLeft_ = false;
     RECT  fish_win_{};
 

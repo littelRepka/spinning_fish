@@ -49,11 +49,12 @@ bool Fish::Create(HINSTANCE hInstance, const std::vector<Frame> * frames) {
     return true;
 }
 
-void Fish::SetFrames(const std::vector<Frame>* walkFrames) {
+void Fish::SetFrames(const std::vector<Frame> * walkFrames) {
     walkFrames_ = walkFrames;
 }
 
-const std::vector<Frame>* Fish::CurrentAnim() const {
+
+const std::vector<Frame> * Fish::CurrentAnim() const {
     return walkFrames_;
 }
 
@@ -149,13 +150,13 @@ void Fish::UpdatePhysics() {
     } else if (posY_ > maxY) {
         posY_ = maxY; velY_ = -fabsf(velY_);
     }
-    if(rotation == 0){
-        SetWindowPos(hwnd_, HWND_TOPMOST,
-                 static_cast<int>(posX_), static_cast<int>(posY_),
-                 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOREDRAW);
-    }else{
+if(rotation == 0){
+    SetWindowPos(hwnd_, HWND_TOPMOST,
+             static_cast<int>(posX_), static_cast<int>(posY_),
+             0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOREDRAW);
+}else{
 
-    }
+}
 }
 void Fish::MoveBase(bool* end, int* timer){
     end_move = end;

@@ -7,6 +7,8 @@
 controler::controler() = default;
 
 controler::~controler() {
+
+    delete signs_analizer;
     FreeFrames();
 }
 
@@ -49,7 +51,7 @@ bool controler::Create(HINSTANCE hInstance) {
     }
     fisch_.push_back(f);
 
-    signs_analizer = new WitcherSigns;
+    signs_analizer = new WitcherSigns([this](int result, unsigned seq){ RealiseSing(result, seq); }); // лямбда — мост: воркер зовёт её, она постит в очередь окна
 
 
     return true;
@@ -274,6 +276,29 @@ void controler::NewFisch(){
 
     fisch_.push_back(f);
 }
+void controler::AnalisSign(){
+    // UI-поток  Снапшот
+
+    std::vector<fish_info> snapshot_fish;
+    for(auto i : fisch_){
+        snapshot_fish.push_back({static_cast<int>(i->rotation), i->BASE_X, i->BASE_Y});
+    }
+    signs_analizer->update_cords(std::move(snapshot_fish));
+}
+
+//  callbac
+// только PostMessageW 
+void controler::RealiseSing(int result, unsigned seq) {
+    if (hwnd_) PostMessageW(hwnd_, CTRL_WM_SIGN_RESULT, static_cast<WPARAM>(result), static_cast<LPARAM>(seq));
+}
+
+// UI-поток, применение результата
+void controler::ApplySignResult(int result) {
+    last_sign_result_ = result;
+    if(last_sign_result_ == 1){
+        NewFisch();
+    }
+}
 
 LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     auto* self = reinterpret_cast<controler*>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
@@ -315,6 +340,7 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                 }
                 //move_slop = true;
                 self->timer_moved = 0;
+                self->AnalisSign();
             }
             if(GetLastInputInfo(&self->last_act_)){
                 auto time = GetTickCount() - self->last_act_.dwTime;
@@ -408,6 +434,18 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         case IDM_EXIT:
             DestroyWindow(hwnd);
             break;
+        }
+        return 0;
+    }
+
+    case CTRL_WM_SIGN_RESULT: {
+
+        if (!self) break;
+        unsigned seq = static_cast<unsigned>(lParam);
+        if (seq > self->last_applied_seq_) {
+            self->last_applied_seq_ = seq;
+            self->ApplySignResult(static_cast<int>(wParam));
+
         }
         return 0;
     }
