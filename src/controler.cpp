@@ -1,6 +1,7 @@
 #include "controler.h"
 #include "resources.h"
 #include<random>
+#include<iostream>
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 
@@ -297,6 +298,9 @@ void controler::ApplySignResult(int result) {
     last_sign_result_ = result;
     if(last_sign_result_ == 1){
         NewFisch();
+    }if(last_sign_result_ ==2){
+        NewFisch();
+        NewFisch();
     }
 }
 
@@ -321,8 +325,25 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             break;
 
         case TIMER_MOVE_ID:
+            if(self->active_move){
+                if(GetAsyncKeyState('R') & 0x0001 != 0 ){
+                    POINT pr;
+                    GetCursorPos(&pr);
+                    HWND re = WindowFromPoint(pr);
+                    std::cout<< "rr";
+                    for(auto &i :self->fisch_){
+                        if(i->hwnd_ == re){
+                            i->rotation = ((int)(i->rotation+ 90)) %360;
+                            std::cout<< i->rotation;
+                            
+                        }
+                    }
+                }
+            }else{
+               for(auto &i : self->fisch_) i->UpdatePhysics(); 
+            }
 
-            for(auto &i : self->fisch_) i->UpdatePhysics();
+            
             break;
 
         case TIMER_LONG_ID:
@@ -331,9 +352,9 @@ LRESULT CALLBACK controler::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                 self->timer_moved++;
             }
             //self->active_move && self->end_move &&
-            if( self->timer_moved > 5){
-                //self->active_move = false;
-                //self->end_move = false;
+            if( self->timer_moved > 5 && self->end_move){
+                self->active_move = false;
+                self->end_move = false;
                 for(auto &i : self->fisch_){
                     i->EndMoveBase();
                     i->paused_move_hard_ = self->paused_move_hard_;

@@ -8,7 +8,7 @@
 #include <atomic>
 #include <optional>
 #include <utility>
-
+#include<map>
 struct fish_info {
     int rotation = 0;
     int posX = 0;
@@ -39,8 +39,20 @@ public:
     void shutdown();
 
 private:
+    
+
+    using Field = std::vector<std::vector<bool>>;
+    using Glyph = std::vector<std::string>;          // маска буквы: '#' / '.'
+    using Font  = std::map<std::string, Glyph>;   
     // Анализ 
     int analyze(const std::vector<fish_info>& fishs) const;
+    std::vector<std::string> buildPattern(const std::vector<std::string>& letters,
+                                      const Font& font, int gap)const;
+    
+    bool contains(const Field& F, const std::vector<std::string>& pat) const;
+    std::vector<std::string> utf8chars(const std::string& s) const;
+    bool containsWord(const Field& F, const std::string& word,
+                  const Font& font, int gap )const;
 
     // Воркер: ждём
     void work_loop();

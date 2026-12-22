@@ -4,7 +4,7 @@
 #include "frame.h"
 
 // ── Размер спрайта ────────────────────────────────────────────
-static constexpr int SPRITE_W = 75;
+static constexpr int SPRITE_W = 150;
 static constexpr int SPRITE_H = 150;
 
 // ── Colorkey ─────────────────────────────────────────────────

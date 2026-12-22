@@ -1,5 +1,6 @@
 #include "fish.h"
 #include <cmath>
+#include<iostream>
 
 bool Fish::Create(HINSTANCE hInstance, const std::vector<Frame> * frames) {
     hInst_ = hInstance;
@@ -101,14 +102,35 @@ void Fish::DrawCurrentFrame(HDC hdc) {
 
     HDC hdcMem  = CreateCompatibleDC(hdc);
     HBITMAP old = (HBITMAP)SelectObject(hdcMem, fr.hBitmap);
+    if(rotation == 0){
+        if (!facingLeft_) {
+                BitBlt(hdc, 0, 0, fr.width, fr.height, hdcMem, 0, 0, SRCCOPY);
+            } else {
+                StretchBlt(hdc, fr.width - 1, 0, -fr.width, fr.height,
+                        hdcMem,            0, 0,  fr.width, fr.height,
+                        SRCCOPY);
+            }
+    }else{
+        float a = rotation * (3.14159265358979323846f / 180.0f);
+        float c = cosf(a), s = sinf(a);
+        float cx = fr.width * 0.5f, cy = fr.height * 0.5f;
 
-    if (!facingLeft_) {
-        BitBlt(hdc, 0, 0, fr.width, fr.height, hdcMem, 0, 0, SRCCOPY);
-    } else {
-        StretchBlt(hdc, fr.width - 1, 0, -fr.width, fr.height,
-                   hdcMem,            0, 0,  fr.width, fr.height,
-                   SRCCOPY);
+        auto map = [&](float ox, float oy, POINT& out) {
+            float mx = facingLeft_ ? -ox : ox;      // отражение = инверсия X до вращения
+            float rx = 30+mx * c - oy * s;
+            float ry = mx * s + oy * c;
+            out.x = static_cast<LONG>(cx + rx);
+            out.y = static_cast<LONG>(cy + ry);
+        };
+        POINT pt[3];
+        map(-cx, -cy, pt[0]); // src (0,0)
+        map( cx, -cy, pt[1]); // src (w,0)
+        map(-cx,  cy, pt[2]); // src (0,h)
+
+        
+        PlgBlt(hdc, pt, hdcMem, 0, 0, fr.width, fr.height, nullptr, 0,0);
     }
+    
 
     SelectObject(hdcMem, old);
     DeleteDC(hdcMem);
@@ -150,7 +172,7 @@ void Fish::UpdatePhysics() {
     } else if (posY_ > maxY) {
         posY_ = maxY; velY_ = -fabsf(velY_);
     }
-if(rotation == 0){
+if(rotation != 100000){
     SetWindowPos(hwnd_, HWND_TOPMOST,
              static_cast<int>(posX_), static_cast<int>(posY_),
              0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOREDRAW);
@@ -214,6 +236,9 @@ LRESULT CALLBACK Fish::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         EndPaint(hwnd, &ps);
         return 0;
     }
+   // case WM_KEYDOWN:{
+      //  std::cout <<"dd";
+    //}
 
     case WM_LBUTTONDOWN: {
         if (self && self->send_base_mode_) {
